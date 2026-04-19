@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GLM-OCR Web — Scanned PDF → Markdown / DOCX</title>
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet" />
+
+    <style>
+      :root {
+        --ink: #1a1612;
+        --paper: #f5f0e8;
+        --paper-light: #faf7f2;
+        --accent: #c45a2d;
+        --accent-glow: #e8764a;
+        --muted: #8a7e72;
+        --border: #d9d0c3;
+        --success: #3a8a5c;
+        --error: #c44a2d;
+        --shadow: rgba(26, 22, 18, 0.08);
+        --radius: 6px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Source Sans 3", Georgia, serif;
+        background: var(--paper);
+        color: var(--ink);
+        min-height: 100vh;
+        line-height: 1.6;
+      }
+
+      /* ── Header ── */
+      header {
+        background: var(--ink);
+        color: var(--paper);
+        padding: 1.5rem 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-family: "DM Serif Display", serif;
+        font-size: 1.6rem;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+      }
+      header h1 span {
+        color: var(--accent-glow);
+      }
+      .header-badge {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 0.35rem 0.75rem;
+        border-radius: 3px;
+        color: var(--muted);
+      }
+
+      /* ── Layout ── */
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        gap: 2rem;
+        align-items: start;
+      }
+
+      @media (max-width: 860px) {
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* ── Panels ── */
+      .panel {
+        background: var(--paper-light);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 0 2px 12px var(--shadow);
+      }
+      .panel-head {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .panel-body {
+        padding: 1.25rem;
+      }
+
+      /* ── Drop Zone ── */
+      .dropzone {
+        border: 2px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s;
+        position: relative;
+      }
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--accent);
+        background: rgba(196, 90, 45, 0.04);
+      }
+      .dropzone-icon {
+        font-size: 2.5rem;
+        margin-bottom: 0.75rem;
+        opacity: 0.6;
+      }
+      .dropzone p {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .dropzone .file-types {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        margin-top: 0.5rem;
+        color: var(--border);
+        letter-spacing: 0.05em;
+      }
+      #file-input {
+        display: none;
+      }
+
+      .file-info {
+        margin-top: 1rem;
+        padding: 0.75rem;
+        background: rgba(58, 138, 92, 0.06);
+        border: 1px solid rgba(58, 138, 92, 0.2);
+        border-radius: var(--radius);
+        font-size: 0.85rem;
+        display: none;
+      }
+      .file-info.visible {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .file-info .fname {
+        font-weight: 600;
+        word-break: break-all;
+      }
+      .file-info .fsize {
+        color: var(--muted);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.75rem;
+      }
+
+      /* ── Settings ── */
+      .settings {
+        margin-top: 1.25rem;
+      }
+      .setting-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.88rem;
+      }
+      .setting-row:last-child {
+        border-bottom: none;
+      }
+      .setting-row label {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .setting-row input,
+      .setting-row select {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.82rem;
+        padding: 0.3rem 0.5rem;
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        background: var(--paper);
+        color: var(--ink);
+        width: 180px;
+        text-align: right;
+      }
+      .setting-row select {
+        text-align: left;
+        cursor: pointer;
+      }
+
+      /* ── Buttons ── */
+      .btn {
+        font-family: "Source Sans 3", sans-serif;
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 0.7rem 1.5rem;
+        border: none;
+        border-radius: var(--radius);
+        cursor: pointer;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+        width: 100%;
+        justify-content: center;
+        margin-top: 1.25rem;
+      }
+      .btn-primary:hover {
+        background: var(--accent-glow);
+      }
+      .btn-primary:disabled {
+        background: var(--border);
+        color: var(--muted);
+        cursor: not-allowed;
+      }
+      .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--ink);
+        font-size: 0.82rem;
+        padding: 0.5rem 1rem;
+      }
+      .btn-outline:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .export-bar {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      /* ── Progress ── */
+      .progress-area {
+        margin-top: 1.25rem;
+        display: none;
+      }
+      .progress-area.visible {
+        display: block;
+      }
+      .progress-bar-track {
+        height: 6px;
+        background: var(--border);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .progress-bar-fill {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 3px;
+        width: 0%;
+        transition: width 0.3s;
+      }
+      .progress-text {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin-top: 0.4rem;
+      }
+
+      /* ── Log ── */
+      .log-area {
+        margin-top: 1rem;
+        max-height: 150px;
+        overflow-y: auto;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.72rem;
+        line-height: 1.7;
+        color: var(--muted);
+        display: none;
+      }
+      .log-area.visible {
+        display: block;
+      }
+      .log-area .log-line {
+        padding: 0.1rem 0;
+      }
+      .log-area .log-err {
+        color: var(--error);
+      }
+      .log-area .log-ok {
+        color: var(--success);
+      }
+
+      /* ── Output ── */
+      .output-tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 2px solid var(--border);
+        margin-bottom: 1rem;
+      }
+      .tab-btn {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 0.6rem 1rem;
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -2px;
+        cursor: pointer;
+        color: var(--muted);
+        transition: all 0.2s;
+      }
+      .tab-btn.active {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+
+      .output-content {
+        min-height: 300px;
+        max-height: 65vh;
+        overflow-y: auto;
+      }
+      .tab-pane {
+        display: none;
+      }
+      .tab-pane.active {
+        display: block;
+      }
+
+      #markdown-raw {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.8rem;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: var(--paper);
+        padding: 1rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        min-height: 250px;
+      }
+      #markdown-preview {
+        padding: 0.5rem;
+        font-size: 0.92rem;
+      }
+      #markdown-preview h1 {
+        font-family: "DM Serif Display", serif;
+        font-size: 1.6rem;
+        margin: 1rem 0 0.5rem;
+      }
+      #markdown-preview h2 {
+        font-family: "DM Serif Display", serif;
+        font-size: 1.3rem;
+        margin: 0.8rem 0 0.4rem;
+      }
+      #markdown-preview h3 {
+        font-size: 1.05rem;
+        margin: 0.6rem 0 0.3rem;
+      }
+      #markdown-preview p {
+        margin: 0.4rem 0;
+      }
+      #markdown-preview table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0.75rem 0;
+        font-size: 0.82rem;
+      }
+      #markdown-preview th,
+      #markdown-preview td {
+        border: 1px solid var(--border);
+        padding: 0.4rem 0.6rem;
+        text-align: left;
+      }
+      #markdown-preview th {
+        background: var(--paper);
+        font-weight: 600;
+      }
+      #markdown-preview code {
+        font-family: "IBM Plex Mono", monospace;
+        background: var(--paper);
+        padding: 0.15rem 0.35rem;
+        border-radius: 3px;
+        font-size: 0.85em;
+      }
+      #markdown-preview pre {
+        background: var(--ink);
+        color: var(--paper);
+        padding: 1rem;
+        border-radius: var(--radius);
+        overflow-x: auto;
+        margin: 0.75rem 0;
+      }
+      #markdown-preview pre code {
+        background: none;
+        color: inherit;
+      }
+
+      /* ── Pages preview sidebar ── */
+      .pages-strip {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 1rem;
+      }
+      .page-thumb {
+        width: 56px;
+        height: 72px;
+        border: 2px solid var(--border);
+        border-radius: 3px;
+        overflow: hidden;
+        position: relative;
+        cursor: default;
+      }
+      .page-thumb canvas {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .page-thumb .pg-num {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(26, 22, 18, 0.7);
+        color: #fff;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.55rem;
+        text-align: center;
+        padding: 1px;
+      }
+      .page-thumb.done {
+        border-color: var(--success);
+      }
+      .page-thumb.processing {
+        border-color: var(--accent);
+        animation: pulse-border 1s infinite;
+      }
+      .page-thumb.error {
+        border-color: var(--error);
+      }
+
+      @keyframes pulse-border {
+        0%,
+        100% {
+          border-color: var(--accent);
+        }
+        50% {
+          border-color: var(--accent-glow);
+        }
+      }
+
+      /* ── Utilities ── */
+      .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .empty-state .es-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+        opacity: 0.4;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .status-dot.idle {
+        background: var(--border);
+      }
+      .status-dot.ok {
+        background: var(--success);
+      }
+      .status-dot.err {
+        background: var(--error);
+      }
+
+      /* scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <span>GLM-OCR</span>
+        Web
+      </h1>
+      <div class="header-badge">Scanned PDF → Markdown / DOCX&nbsp;&nbsp;·&nbsp;&nbsp;Powered by Ollama</div>
+    </header>
+
+    <div class="container">
+      <div class="two-col">
+        <!-- ─── LEFT: Controls ─── -->
+        <div>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="status-dot idle" id="ollama-status"></span>
+              Upload &amp; Settings
+            </div>
+            <div class="panel-body">
+              <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon">📄</div>
+                <p>Drop your scanned PDF here</p>
+                <div class="file-types">.PDF only · max 100 MB</div>
+                <input type="file" id="file-input" accept=".pdf" />
+              </div>
+
+              <div class="file-info" id="file-info">
+                <span>📎</span>
+                <span class="fname" id="file-name"></span>
+                <span class="fsize" id="file-size"></span>
+              </div>
+
+              <div class="pages-strip" id="pages-strip"></div>
+
+              <div class="settings">
+                <div class="setting-row">
+                  <label>Ollama endpoint</label>
+                  <input type="text" id="ollama-url" value="http://localhost:11434" />
+                </div>
+                <div class="setting-row">
+                  <label>Model name</label>
+                  <input type="text" id="model-name" value="glm-ocr-optimized" />
+                </div>
+                <div class="setting-row">
+                  <label>Max image edge (px)</label>
+                  <input type="number" id="max-dim" value="1024" min="256" max="4096" step="128" />
+                </div>
+                <div class="setting-row">
+                  <label>Prompt</label>
+                  <select id="ocr-prompt">
+                    <option value="Text recognition:">Text recognition</option>
+                    <option value="OCR this document and output Markdown:">OCR → Markdown</option>
+                    <option value="Extract all text, tables and formulas:">Full extraction</option>
+                  </select>
+                </div>
+              </div>
+
+              <button class="btn btn-primary" id="btn-run" disabled>▶&nbsp; Run OCR</button>
+
+              <div class="progress-area" id="progress-area">
+                <div class="progress-bar-track">
+                  <div class="progress-bar-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-text" id="progress-text">Initializing…</div>
+              </div>
+
+              <div class="log-area" id="log-area"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ─── RIGHT: Output ─── -->
+        <div>
+          <div class="panel">
+            <div class="panel-head">Output</div>
+            <div class="panel-body">
+              <div class="output-tabs">
+                <button class="tab-btn active" data-tab="raw">Markdown source</button>
+                <button class="tab-btn" data-tab="preview">Rendered preview</button>
+              </div>
+
+              <div class="output-content">
+                <div class="tab-pane active" id="tab-raw">
+                  <div id="markdown-raw" contenteditable="true"></div>
+                </div>
+                <div class="tab-pane" id="tab-preview">
+                  <div id="markdown-preview"></div>
+                </div>
+                <div class="empty-state" id="empty-state">
+                  <div class="es-icon">🔍</div>
+                  <p>Upload a PDF and run OCR to see results here.</p>
+                </div>
+              </div>
+
+              <div class="export-bar" id="export-bar" style="display: none">
+                <button class="btn btn-outline" id="btn-md">⬇ Download .md</button>
+                <button class="btn btn-outline" id="btn-docx">⬇ Download .docx</button>
+                <button class="btn btn-outline" id="btn-copy">📋 Copy Markdown</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      // ── ESM imports ──
+      import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.149/pdf.min.mjs";
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.149/pdf.worker.min.mjs";
+
+      import { marked } from "https://cdnjs.cloudflare.com/ajax/libs/marked/16.3.0/lib/marked.esm.min.js";
+
+      import {
+        Document,
+        Packer,
+        Paragraph,
+        TextRun,
+        HeadingLevel,
+        Table,
+        TableRow,
+        TableCell,
+        WidthType,
+        BorderStyle,
+        AlignmentType,
+      } from "https://unpkg.com/docx@9.6.1/dist/index.mjs";
+
+      // ── DOM refs ──
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("file-input");
+      const fileInfo = document.getElementById("file-info");
+      const fileName = document.getElementById("file-name");
+      const fileSize = document.getElementById("file-size");
+      const pagesStrip = document.getElementById("pages-strip");
+      const btnRun = document.getElementById("btn-run");
+      const progressArea = document.getElementById("progress-area");
+      const progressFill = document.getElementById("progress-fill");
+      const progressText = document.getElementById("progress-text");
+      const logArea = document.getElementById("log-area");
+      const mdRaw = document.getElementById("markdown-raw");
+      const mdPreview = document.getElementById("markdown-preview");
+      const emptyState = document.getElementById("empty-state");
+      const exportBar = document.getElementById("export-bar");
+      const ollamaStatus = document.getElementById("ollama-status");
+
+      let pdfFile = null;
+      let pdfDoc = null;
+      let fullMarkdown = "";
+
+      // ── Utility ──
+      function formatBytes(b) {
+        if (b < 1024) return b + " B";
+        if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+        return (b / 1048576).toFixed(1) + " MB";
+      }
+
+      function log(msg, type = "") {
+        logArea.classList.add("visible");
+        const line = document.createElement("div");
+        line.className = "log-line" + (type ? " log-" + type : "");
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        logArea.appendChild(line);
+        logArea.scrollTop = logArea.scrollHeight;
+      }
+
+      // ── Ollama health check ──
+      async function checkOllama() {
+        const url = document.getElementById("ollama-url").value.replace(/\/+$/, "");
+        try {
+          const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(3000) });
+          if (res.ok) {
+            ollamaStatus.className = "status-dot ok";
+            log("Ollama is reachable ✓", "ok");
+          } else {
+            ollamaStatus.className = "status-dot err";
+            log("Ollama responded with status " + res.status, "err");
+          }
+        } catch {
+          ollamaStatus.className = "status-dot err";
+          log("Cannot reach Ollama — is it running? CORS enabled?", "err");
+        }
+      }
+      checkOllama();
+
+      // ── Drag & drop / file select ──
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files.length) handleFile(fileInput.files[0]);
+      });
+
+      async function handleFile(file) {
+        if (file.type !== "application/pdf") {
+          alert("Please select a PDF file.");
+          return;
+        }
+        pdfFile = file;
+        fileName.textContent = file.name;
+        fileSize.textContent = formatBytes(file.size);
+        fileInfo.classList.add("visible");
+        btnRun.disabled = false;
+
+        // Render page thumbnails
+        const arrayBuf = await file.arrayBuffer();
+        pdfDoc = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+        pagesStrip.innerHTML = "";
+
+        for (let i = 1; i <= pdfDoc.numPages; i++) {
+          const page = await pdfDoc.getPage(i);
+          const vp = page.getViewport({ scale: 0.15 });
+          const canvas = document.createElement("canvas");
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          const ctx = canvas.getContext("2d");
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+          const thumb = document.createElement("div");
+          thumb.className = "page-thumb";
+          thumb.id = `thumb-${i}`;
+          thumb.appendChild(canvas);
+          const num = document.createElement("div");
+          num.className = "pg-num";
+          num.textContent = i;
+          thumb.appendChild(num);
+          pagesStrip.appendChild(thumb);
+        }
+
+        log(`Loaded "${file.name}" — ${pdfDoc.numPages} page(s)`, "ok");
+      }
+
+      // ── Render a PDF page to a resized Base64 JPEG ──
+      async function pageToBase64(pageNum) {
+        const maxDim = parseInt(document.getElementById("max-dim").value) || 1024;
+        const page = await pdfDoc.getPage(pageNum);
+
+        // Render at 2x for quality, then resize
+        const baseVp = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement("canvas");
+        canvas.width = baseVp.width;
+        canvas.height = baseVp.height;
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport: baseVp }).promise;
+
+        // Resize to maxDim
+        const scale = Math.min(maxDim / canvas.width, maxDim / canvas.height, 1);
+        const w = Math.round(canvas.width * scale);
+        const h = Math.round(canvas.height * scale);
+
+        const resized = document.createElement("canvas");
+        resized.width = w;
+        resized.height = h;
+        const rctx = resized.getContext("2d");
+        rctx.drawImage(canvas, 0, 0, w, h);
+
+        // Return base64 without the data URL prefix
+        const dataUrl = resized.toDataURL("image/jpeg", 0.85);
+        return dataUrl.split(",")[1];
+      }
+
+      // ── Send image to Ollama (streaming) ──
+      async function ocrPage(base64Img, pageNum) {
+        const url = document.getElementById("ollama-url").value.replace(/\/+$/, "");
+        const model = document.getElementById("model-name").value.trim();
+        const prompt = document.getElementById("ocr-prompt").value;
+
+        const body = {
+          model,
+          prompt,
+          images: [base64Img],
+          stream: true,
+        };
+
+        const res = await fetch(`${url}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Ollama error ${res.status}: ${errText}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let result = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          // Ollama streams newline-delimited JSON
+          for (const line of chunk.split("\n")) {
+            if (!line.trim()) continue;
+            try {
+              const obj = JSON.parse(line);
+              if (obj.response) {
+                result += obj.response;
+              }
+            } catch {
+              /* partial JSON, skip */
+            }
+          }
+        }
+
+        return result;
+      }
+
+      // ── Main OCR pipeline ──
+      btnRun.addEventListener("click", async () => {
+        if (!pdfDoc) return;
+
+        btnRun.disabled = true;
+        progressArea.classList.add("visible");
+        emptyState.style.display = "none";
+        fullMarkdown = "";
+        mdRaw.textContent = "";
+        mdPreview.innerHTML = "";
+        exportBar.style.display = "none";
+
+        const total = pdfDoc.numPages;
+
+        for (let i = 1; i <= total; i++) {
+          const thumb = document.getElementById(`thumb-${i}`);
+          thumb.className = "page-thumb processing";
+          progressFill.style.width = `${((i - 0.5) / total) * 100}%`;
+          progressText.textContent = `Processing page ${i} of ${total}…`;
+          log(`Page ${i}/${total}: rendering to image…`);
+
+          try {
+            const b64 = await pageToBase64(i);
+            log(`Page ${i}/${total}: image ready (sending to Ollama)…`);
+
+            const start = performance.now();
+            const text = await ocrPage(b64, i);
+            const elapsed = ((performance.now() - start) / 1000).toFixed(1);
+
+            log(`Page ${i}/${total}: OCR complete in ${elapsed}s ✓`, "ok");
+            thumb.className = "page-thumb done";
+
+            // Append to full Markdown
+            if (total > 1) {
+              fullMarkdown += `\n\n---\n\n<!-- Page ${i} -->\n\n`;
+            }
+            fullMarkdown += text;
+
+            // Live-update output
+            mdRaw.textContent = fullMarkdown;
+            mdPreview.innerHTML = marked.parse(fullMarkdown);
+          } catch (err) {
+            thumb.className = "page-thumb error";
+            log(`Page ${i}/${total}: ERROR — ${err.message}`, "err");
+            fullMarkdown += `\n\n<!-- Page ${i}: OCR FAILED — ${err.message} -->\n\n`;
+          }
+
+          progressFill.style.width = `${(i / total) * 100}%`;
+        }
+
+        progressText.textContent = `Done — ${total} page(s) processed.`;
+        exportBar.style.display = "flex";
+        btnRun.disabled = false;
+        log("Pipeline complete.", "ok");
+      });
+
+      // ── Tabs ──
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+          emptyState.style.display = "none";
+        });
+      });
+
+      // ── Export: Markdown ──
+      document.getElementById("btn-md").addEventListener("click", () => {
+        const blob = new Blob([fullMarkdown], { type: "text/markdown" });
+        download(blob, (pdfFile?.name?.replace(/\.pdf$/i, "") || "document") + ".md");
+      });
+
+      // ── Export: Copy ──
+      document.getElementById("btn-copy").addEventListener("click", async () => {
+        await navigator.clipboard.writeText(fullMarkdown);
+        const btn = document.getElementById("btn-copy");
+        btn.textContent = "✓ Copied!";
+        setTimeout(() => (btn.textContent = "📋 Copy Markdown"), 1500);
+      });
+
+      // ── Export: DOCX ──
+      document.getElementById("btn-docx").addEventListener("click", () => {
+        // Parse Markdown into DOCX paragraphs (basic conversion)
+        const lines = fullMarkdown.split("\n");
+        const children = [];
+
+        for (const line of lines) {
+          const trimmed = line.trimEnd();
+
+          // Skip page break comments and horizontal rules
+          if (/^<!--/.test(trimmed) || /^---$/.test(trimmed)) {
+            children.push(new Paragraph({ children: [] }));
+            continue;
+          }
+
+          // Headings
+          if (/^### /.test(trimmed)) {
+            children.push(
+              new Paragraph({
+                heading: HeadingLevel.HEADING_3,
+                children: [new TextRun({ text: trimmed.replace(/^### /, ""), bold: true })],
+              }),
+            );
+            continue;
+          }
+          if (/^## /.test(trimmed)) {
+            children.push(
+              new Paragraph({
+                heading: HeadingLevel.HEADING_2,
+                children: [new TextRun({ text: trimmed.replace(/^## /, ""), bold: true })],
+              }),
+            );
+            continue;
+          }
+          if (/^# /.test(trimmed)) {
+            children.push(
+              new Paragraph({
+                heading: HeadingLevel.HEADING_1,
+                children: [new TextRun({ text: trimmed.replace(/^# /, ""), bold: true, size: 32 })],
+              }),
+            );
+            continue;
+          }
+
+          // Bold text **...**
+          const segments = [];
+          const boldRegex = /\*\*(.+?)\*\*/g;
+          let lastIdx = 0;
+          let match;
+          while ((match = boldRegex.exec(trimmed)) !== null) {
+            if (match.index > lastIdx) {
+              segments.push(new TextRun({ text: trimmed.slice(lastIdx, match.index) }));
+            }
+            segments.push(new TextRun({ text: match[1], bold: true }));
+            lastIdx = match.index + match[0].length;
+          }
+          if (lastIdx < trimmed.length) {
+            segments.push(new TextRun({ text: trimmed.slice(lastIdx) }));
+          }
+          if (segments.length === 0) {
+            segments.push(new TextRun({ text: trimmed }));
+          }
+
+          children.push(new Paragraph({ children: segments }));
+        }
+
+        const doc = new Document({
+          sections: [{ children }],
+          creator: "GLM-OCR Web",
+          title: pdfFile?.name?.replace(/\.pdf$/i, "") || "OCR Result",
+        });
+
+        Packer.toBlob(doc).then((blob) => {
+          download(blob, (pdfFile?.name?.replace(/\.pdf$/i, "") || "document") + ".docx");
+        });
+      });
+
+      function download(blob, name) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+    </script>
+  </body>
+</html>
