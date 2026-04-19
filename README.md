@@ -174,6 +174,9 @@ Then open **http://localhost:8080** in your browser.
 > **Why not just open the HTML file directly?**
 > Browsers block cross-origin requests from `file://` URLs. The page needs to call Ollama at `http://localhost:11434`, which requires both ends to be served over HTTP.
 
+> **What about GitHub Pages or other hosted deployments?**
+> A [live demo](https://costineest.github.io/browser-pdf-ocr/) is available on GitHub Pages, but browsers treat requests from a public origin (`https://...`) to `localhost` as **Private Network Access** and will block them. The page must be served from `localhost` to communicate with Ollama.
+
 ### 4. Use it
 
 1. Drop a scanned PDF onto the upload area
