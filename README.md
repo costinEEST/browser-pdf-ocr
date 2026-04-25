@@ -1,6 +1,6 @@
 # GLM-OCR Web
 
-A static, single-file website that converts **scanned PDFs** to **Markdown** or **DOCX** using [GLM-OCR](https://huggingface.co/THUDM/GLM-OCR-2B) — a 0.9B parameter vision-language model that ranks #1 on OmniDocBench V1.5 — running locally via [Ollama](https://ollama.com).
+A static, single-file website that converts **scanned PDFs** to **Markdown** or **DOCX** using [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR) — a 0.9B parameter vision-language model that ranks #1 on OmniDocBench V1.5 — running locally via [Ollama](https://ollama.com).
 
 No cloud services. No API keys. Everything runs on your machine.
 
@@ -261,7 +261,7 @@ The web UI has configurable settings in the left panel:
 - [docx](https://docx.js.org/) v9.6 — DOCX file generation (unpkg CDN)
 - [marked](https://marked.js.org/) v16.3 — Markdown to HTML preview (cdnjs CDN)
 - [Ollama](https://ollama.com) — local LLM serving via `/api/generate` with streaming
-- [GLM-OCR](https://huggingface.co/THUDM/GLM-OCR-2B) — 0.9B vision-language model, #1 on OmniDocBench V1.5
+- [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR) — 0.9B vision-language model, #1 on OmniDocBench V1.5
 - No build step, no bundler, no framework — one HTML file + one shell script
 
 ---
